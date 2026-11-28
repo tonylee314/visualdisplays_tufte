@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { FilterBar } from "@/components/Filters"
 import { Heatmap, type Sel } from "@/components/Heatmap"
 import { IncidentPanel } from "@/components/IncidentPanel"
+import { Legend } from "@/components/Legend"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CLASS_ORDER, CLASS_SHORT, NBINS, OTHER, binLabel, incidents } from "@/lib/data"
 import { inRange, inScope, readFilters, writeFilters, type Filters } from "@/lib/filters"
@@ -63,9 +64,20 @@ export default function App() {
           </dl>
         </header>
 
+        <details open className="mb-6 max-w-2xl rounded-lg border bg-muted/40 px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium select-none">How to read this chart</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+            <li>Each cell counts incidents of one <b className="font-medium text-foreground">type</b> (row) that involved one <b className="font-medium text-foreground">vendor</b> (column). Darker = a bigger share of what's shown; a dot = none.</li>
+            <li><b className="font-medium text-foreground">Hover</b> a cell for its count and dates. <b className="font-medium text-foreground">Click</b> a cell, row name or vendor name to list those incidents.</li>
+            <li>The small bars on the right show <i>when</i> incidents happened, one bar per half-year. Red picks out the vendor or cell you're pointing at.</li>
+            <li>Narrow things down with <b className="font-medium text-foreground">Class</b>, <b className="font-medium text-foreground">Vendor</b> and <b className="font-medium text-foreground">Period</b>. Shades rescale to whatever is on screen.</li>
+          </ol>
+        </details>
+
         <FilterBar filters={filters} onChange={(f) => { setFilters(f); setSel({}) }} />
 
         <section className="mt-8" aria-label="Incidents by category and vendor">
+          <Legend shownTotal={shown.length} />
           <p className="mb-2 text-xs text-muted-foreground md:hidden">Scroll sideways to see every column →</p>
           <Heatmap filters={filters} sel={sel} onSelect={setSel} />
         </section>

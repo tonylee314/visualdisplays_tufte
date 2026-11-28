@@ -73,16 +73,20 @@ export const CATS = [...catTotal.keys()].sort(
   (a, b) => CLASS_ORDER.indexOf(catClass.get(a)!) - CLASS_ORDER.indexOf(catClass.get(b)!) || catTotal.get(b)! - catTotal.get(a)!,
 )
 export const classOf = (cat: string) => catClass.get(cat)!
-/** columns in a fixed, editorial order: the big model labs first, then tooling, then everything else */
-const VENDOR_ORDER = ["OpenAI", "Anthropic", "Google", "Meta", "xAI", "Microsoft", "Coding agents & dev tools", "Companion apps", OTHER]
-export const VENDOR_LIST = [...VENDOR_ORDER.filter((v) => vTotal.has(v)), ...[...vTotal.keys()].filter((v) => !VENDOR_ORDER.includes(v))]
+/** columns: most incidents first (all-time totals, so columns don't jump when filters change); the catch-all column always last */
+export const VENDOR_LIST = [...vTotal.keys()].sort((a, b) => +(a === OTHER) - +(b === OTHER) || vTotal.get(b)! - vTotal.get(a)! || a.localeCompare(b))
 export const VENDOR_SHORT: Record<string, [string, string?]> = {
   "Coding agents & dev tools": ["Coding agents", "& dev tools"],
   "Companion apps": ["Companion", "apps"],
   [OTHER]: ["Other /", "non-vendor"],
 }
 
-// fixed scales so a shade / bar height means the same thing under every filter
-const cellMax = Math.max(...count(incidents, (d) => `${d.cat}|${d.vendor}`).values())
-export const CELL_MAX = cellMax
+// Cell shade encodes a cell's SHARE of the incidents currently shown, so the same proportion gets the same shade
+// in any period or filter. Reference = the all-time biggest cell's share, so the unfiltered view keeps its colours.
+export const CELL_MAX = Math.max(...count(incidents, (d) => `${d.cat}|${d.vendor}`).values())
+export const REF_SHARE = CELL_MAX / incidents.length
+/** 0–100: how far a cell is from --heat-lo to --heat-hi. Square root so small counts stay distinguishable. */
+export const heatPct = (n: number, shownTotal: number) =>
+  shownTotal > 0 ? Math.min(100, Math.round(Math.sqrt(n / shownTotal / REF_SHARE) * 100)) : 0
+// fixed bar-height scale so a sparkline bar means the same count in every row and under every filter
 export const SPARK_MAX = Math.max(...count(incidents, (d) => `${d.cat}|${d.bin}`).values())

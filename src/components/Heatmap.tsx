@@ -2,17 +2,14 @@ import { useMemo, useState, type KeyboardEvent } from "react"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
-  CATS, CELL_MAX, CLASS_LABEL, CLASS_ORDER, NBINS, SPARK_MAX, VENDOR_LIST, VENDOR_SHORT, binLabel, classOf, incidents, type Incident,
+  CATS, CLASS_LABEL, CLASS_ORDER, NBINS, SPARK_MAX, VENDOR_LIST, VENDOR_SHORT, binLabel, classOf, heatPct, incidents, type Incident,
 } from "@/lib/data"
 import { inRange, inScope, type Filters } from "@/lib/filters"
 
 export type Sel = { cat?: string; vendor?: string }
 
 const SP_BIN = 18, SP_H = 26, SP_W = NBINS * SP_BIN
-const COL_MAX = Math.max(...VENDOR_LIST.map((v) => incidents.filter((d) => d.vendor === v).length))
-const ROW_MAX = Math.max(...CATS.map((c) => incidents.filter((d) => d.cat === c).length))
 const key = (cat: string, vendor: string) => `${cat}|${vendor}`
-const heat = (n: number) => Math.round(Math.sqrt(n / CELL_MAX) * 100)
 
 function Spark({ bins, overlay, range }: { bins: number[]; overlay: number[] | null; range: [number, number] }) {
   const h = (n: number) => (n / SPARK_MAX) * (SP_H - 4)
@@ -138,17 +135,20 @@ export function Heatmap({ filters, sel, onSelect }: { filters: Filters; sel: Sel
               </button>
             )
           })}
-          <div className="pb-1 pl-2 text-xs text-muted-foreground">Row total</div>
+          <div className="pb-1 pr-3 text-right text-xs text-muted-foreground">Row total</div>
           <div className="pb-1 text-xs leading-tight text-muted-foreground">
-            Incidents per half-year<br /><span className="text-[11px] opacity-80">same scale in every row</span>
+            Incidents per half-year<br />
+            <span className="text-[11px] opacity-80">grey = all vendors · <span className="text-[var(--spark-sel)]">red</span> = selected</span>
           </div>
         </div>
 
         {groups.map(({ k, cats }) => {
           const n = shown.filter((d) => d.cls === k).length
           return (
-            <section key={k} className="mt-5 first:mt-1" aria-label={CLASS_LABEL[k]}>
-              <h3 className="mb-0.5 text-xs font-medium text-muted-foreground italic">{CLASS_LABEL[k]} · {n}</h3>
+            <section key={k} className="mt-6 first:mt-2" aria-label={CLASS_LABEL[k]}>
+              <h3 className="mb-1 border-t border-foreground/25 pt-2 text-sm font-semibold tracking-wide text-foreground">
+                {CLASS_LABEL[k]} <span className="font-normal text-muted-foreground tabular-nums">· {n}</span>
+              </h3>
               {cats.map((cat) => {
                 rowIndex++
                 const r = rowIndex
@@ -165,8 +165,14 @@ export function Heatmap({ filters, sel, onSelect }: { filters: Filters; sel: Sel
                     </button>
                     {vendors.map((v, c) => {
                       const items = cell.get(key(cat, v))
-                      if (!items) return <div key={v} className="h-7" aria-hidden />
-                      const n = items.length, p = heat(n)
+                      // zero incidents in view: a faint dot, so "none" reads differently from "a few" (light pink)
+                      if (!items)
+                        return (
+                          <div key={v} className="flex h-7 items-center justify-center" aria-hidden>
+                            <span className="block size-[3px] rounded-full bg-muted-foreground opacity-35" />
+                          </div>
+                        )
+                      const n = items.length, p = heatPct(n, shown.length)
                       const selected = sel.cat === cat && sel.vendor === v
                       const dimCell = (sel.cat || sel.vendor) && !((!sel.cat || sel.cat === cat) && (!sel.vendor || sel.vendor === v))
                       const isActive = active[0] === r && active[1] === c
@@ -197,10 +203,7 @@ export function Heatmap({ filters, sel, onSelect }: { filters: Filters; sel: Sel
                         </Tooltip>
                       )
                     })}
-                    <div className="flex items-center gap-1.5 pl-2" aria-label={`${total} total`}>
-                      <i className="block h-2 rounded-[1px] bg-muted-foreground/60" style={{ width: `${(total / ROW_MAX) * 100 * 0.62}%`, minWidth: total ? 2 : 0 }} />
-                      <span className="text-[11px] text-muted-foreground tabular-nums">{total}</span>
-                    </div>
+                    <div className="pr-3 text-right text-xs text-muted-foreground tabular-nums" aria-label={`${total} total`}>{total}</div>
                     <div className="pl-1"><Spark bins={bins.get(cat) ?? Array(NBINS).fill(0)} overlay={overlayFor(cat)} range={filters.range} /></div>
                   </div>
                 )
@@ -218,10 +221,7 @@ export function Heatmap({ filters, sel, onSelect }: { filters: Filters; sel: Sel
         <div className="mt-2 grid items-start" style={{ gridTemplateColumns: cols }}>
           <div className="pr-3 text-right text-[11px] text-muted-foreground">Column total</div>
           {vendors.map((v) => (
-            <div key={v} className="flex flex-col items-center gap-0.5">
-              <i className="block w-2.5 rounded-[1px] bg-muted-foreground/60" style={{ height: ((colTot.get(v) ?? 0) / COL_MAX) * 28 + 1 }} />
-              <span className="text-[11px] text-muted-foreground tabular-nums">{colTot.get(v) ?? 0}</span>
-            </div>
+            <div key={v} className="text-center text-xs text-muted-foreground tabular-nums">{colTot.get(v) ?? 0}</div>
           ))}
           <div />
           <div className="pl-1">
