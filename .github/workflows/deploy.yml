@@ -25,6 +25,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # V1 (the design before peer feedback) lives on its own branch and is published alongside, at /v1/
+      - uses: actions/checkout@v4
+        with:
+          ref: v1-before-feedback
+          path: v1-src
+      - run: npm ci && npm run build
+        working-directory: v1-src
+        env:
+          VITE_BASE: /visualdisplays_tufte/v1/
+      - run: cp -R v1-src/dist dist/v1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
